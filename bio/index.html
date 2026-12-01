@@ -34,9 +34,37 @@ svg text{font-family:"Segoe UI","Microsoft YaHei UI",sans-serif;fill:#1f1f1c}
 svg .th{font-size:14px;font-weight:600}
 svg .ts{font-size:12px;fill:#55544f}
 a{color:var(--acc)}
+.modes{display:flex;gap:6px;margin:14px auto 0;max-width:680px}
+.modes button{font:inherit;font-size:14px;padding:5px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--fg);cursor:pointer}
+.modes button.on{background:var(--fg);border-color:var(--fg);color:#fff}
+.rc{max-width:680px;margin:10px auto 0}
+.prog{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mut);margin-top:10px}
+.bar{flex:1;height:6px;background:var(--line);border-radius:3px}
+.bar i{display:block;height:6px;background:#0F6E56;border-radius:3px}
+.prog button{font:inherit;font-size:13px;border:0;background:none;color:var(--acc);cursor:pointer;padding:0}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-top:12px}
+.card .n{font-size:13px;color:var(--mut)}
+.card .t{font-size:22px;font-weight:600;margin:2px 0 10px;line-height:1.35}
+.qde{font-size:16px;margin:8px 0 0}
+.qzh{font-size:14px;color:var(--mut)}
+.ans{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+.plabel{font-size:13px;color:var(--mut);margin:12px 0 2px}
+.de{font-size:19px;line-height:1.5;margin-top:6px;font-family:"Segoe UI","Microsoft YaHei UI",sans-serif;overflow-wrap:anywhere}
+.de.mask{font-family:Consolas,"Courier New",monospace;font-size:17px;color:#55544f}
+.zh{font-size:14px;color:var(--mut);font-family:"Microsoft YaHei UI","PingFang SC",sans-serif}
+.gap{height:10px}
+.act{display:flex;gap:10px;margin-top:18px}
+.act button{flex:1;font:inherit;font-size:17px;padding:14px 8px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--fg);cursor:pointer}
+.act button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.act button.ok{background:#0F6E56;border-color:#0F6E56;color:#fff}
+.more{margin-top:14px}
+.more>button{font:inherit;font-size:14px;border:0;background:none;color:var(--acc);cursor:pointer;padding:0}
+.full{margin-top:8px;padding-top:4px;border-top:1px solid var(--line)}
+.done{text-align:center;padding:36px 20px}
+.done .t{font-size:22px;font-weight:600}
 .sheet + .sheet{margin-top:40px;border-top:3px double var(--line)}
 @media print{
-  nav,.next{display:none}
+  nav,.next,.modes,.act,.prog,.more>button{display:none}
   body{background:#fff;font-size:12.5px}
   main{max-width:none;padding:0}
   pre{font-size:11.5px;break-inside:avoid}
@@ -114,6 +142,139 @@ function render(md) {
   return out.join('\n');
 }
 
+const CJK = /[㐀-鿿]/;
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+let mode = store.get('bio.mode', 'recall');
+let R = null;
+
+function parseCards(md) {
+  const L = md.replace(/\r/g, '').split('\n');
+  const secs = [];
+  let sec = null;
+  for (const s of L) {
+    const m = s.match(/^##\s+(.*)$/);
+    if (m) { sec = { title: m[1].trim(), lines: [] }; secs.push(sec); continue; }
+    if (sec) sec.lines.push(s);
+  }
+  return secs.filter(x => !/^(没放进来的|出处)/.test(x.title)).map(x => {
+    const X = x.lines, q = [], parts = [];
+    let guess = '', pend = null;
+    for (let i = 0; i < X.length; i++) {
+      const s = X[i];
+      if (s.startsWith('```')) {
+        const buf = [];
+        i++;
+        while (i < X.length && !X[i].startsWith('```')) { buf.push(X[i]); i++; }
+        if (pend) pend.blocks.push(buf);
+        continue;
+      }
+      if (s.trimStart().startsWith('<svg')) {
+        while (i < X.length && !X[i].includes('</svg>')) i++;
+        pend = null;
+        continue;
+      }
+      if (s.trim() === '') continue;
+      if (/能抄|能背/.test(s) && /[：:]\s*$/.test(s)) { pend = { label: s.replace(/[：:]\s*$/, ''), blocks: [] }; parts.push(pend); continue; }
+      pend = null;
+      if (s.startsWith('**原题**') || s.startsWith('„')) {
+        const nx = X[i + 1] || '';
+        q.push({ de: s.replace(/^\*\*原题\*\*\s*/, ''), zh: nx.trim() && CJK.test(nx) && !nx.startsWith('**') ? nx : '' });
+        continue;
+      }
+      if (s.startsWith('可能怎么问')) guess = s;
+    }
+    const m = x.title.match(/^(\d+)[\s　]+(.*)$/);
+    return { id: x.title, no: m ? m[1] : '', title: m ? m[2] : x.title, q, guess, parts: parts.filter(p => p.blocks.length), md: '## ' + x.title + '\n' + X.join('\n') };
+  });
+}
+
+const maskWord = t => t.replace(/[A-Za-zÄÖÜäöüß]+/g, w => w.length < 2 ? w : w[0] + '_'.repeat(w.length - 1));
+
+function lineHtml(s, hint) {
+  const t = s.trim();
+  if (!t) return '<div class="gap"></div>';
+  const k = t.search(CJK);
+  const de = x => '<div class="de' + (hint ? ' mask' : '') + '">' + esc(hint ? maskWord(x) : x);
+  if (k < 0) return de(t) + '</div>';
+  const m = t.slice(0, k).match(/^(.*\S)\s{2,}$/);
+  if (m && /[A-Za-zÄÖÜäöüß]{3}/.test(m[1])) return de(m[1]) + ' <span class="zh">' + esc(t.slice(k)) + '</span></div>';
+  return '<div class="zh">' + esc(t) + '</div>';
+}
+
+function ansHtml(c, hint) {
+  if (!c.parts.length) return hint ? '' : '<div class="zh">这一题没有要背的句子，是看图填的。看一遍下面的内容就行。</div><div class="full">' + render(c.md) + '</div>';
+  return c.parts.map(p =>
+    (c.parts.length > 1 ? '<div class="plabel">' + esc(p.label) + '</div>' : '') +
+    p.blocks.map(b => b.map(x => lineHtml(x, hint)).join('')).join('<div class="gap"></div>')).join('');
+}
+
+const shortName = n => label(n).replace(/^(关卡 \d+).*$/, '$1');
+
+function frontHtml(c, head) {
+  return '<div class="n">' + esc(head) + '</div><div class="t">' + inline(c.title) + '</div>' +
+    c.q.map(x => '<div class="qde">' + esc(x.de) + '</div>' + (x.zh ? '<div class="qzh">' + esc(x.zh) + '</div>' : '')).join('') +
+    (c.guess ? '<div class="qzh">' + esc(c.guess) + '</div>' : '');
+}
+
+function modesHtml() {
+  const b = (k, t) => '<button data-m="' + k + '" class="' + (mode === k ? 'on' : '') + '">' + t + '</button>';
+  return '<div class="modes">' + b('recall', '一题一题背') + b('list', '只看题和答案') + b('full', '全文') + '</div>';
+}
+
+function bindModes() {
+  document.querySelectorAll('.modes button').forEach(b => b.onclick = () => {
+    mode = b.dataset.m; store.set('bio.mode', mode); shownKey = ''; window.scrollTo(0, 0); tick();
+  });
+}
+
+function startRecall(name, cards, nextName, nextHtml) {
+  const known = store.get('bio.known.' + name, []).filter(id => cards.some(c => c.id === id));
+  R = { name, cards, known, queue: cards.map((c, i) => i).filter(i => !known.includes(cards[i].id)), stage: 0, open: false, nextName, nextHtml };
+  drawRecall();
+}
+
+function drawRecall() {
+  const main = document.getElementById('main');
+  const total = R.cards.length, ok = R.known.length;
+  let h = modesHtml() + '<div class="rc"><div class="prog"><span>会了 ' + ok + ' / ' + total + '</span><div class="bar"><i style="width:' + (total ? ok / total * 100 : 0) + '%"></i></div><button id="reset">重来</button></div>';
+  if (!R.queue.length) {
+    h += '<div class="card done"><div class="t">这一关 ' + total + ' 题都会了</div><div class="act"><button id="again">再背一遍</button></div></div></div>' + R.nextHtml;
+  } else {
+    const c = R.cards[R.queue[0]];
+    h += '<div class="card">' + frontHtml(c, shortName(R.name) + (c.no ? ' · 第 ' + c.no + ' 题' : '') + ' · 还剩 ' + R.queue.length + ' 题');
+    if (R.stage > 0) h += '<div class="ans">' + ansHtml(c, R.stage === 1) + '</div>';
+    if (R.stage === 0) h += '<div class="act">' + (c.parts.length ? '<button id="hint">提示</button>' : '') + '<button id="show" class="pri">看答案</button></div>';
+    if (R.stage === 1) h += '<div class="act"><button id="show" class="pri">看答案</button></div>';
+    if (R.stage === 2) {
+      h += '<div class="act"><button id="no">不会，等下再来</button><button id="yes" class="ok">会了，下一题</button></div>';
+      if (c.parts.length) h += '<div class="more"><button id="more">' + (R.open ? '收起' : '看这题的词和图') + '</button>' + (R.open ? '<div class="full">' + render(c.md) + '</div>' : '') + '</div>';
+    }
+    h += '</div></div>';
+  }
+  main.innerHTML = h;
+  bindModes();
+  const on = (id, f) => { const el = document.getElementById(id); if (el) el.onclick = f; };
+  const save = () => store.set('bio.known.' + R.name, R.known);
+  const step = () => { R.stage = 0; R.open = false; window.scrollTo(0, 0); drawRecall(); };
+  on('hint', () => { R.stage = 1; drawRecall(); });
+  on('show', () => { R.stage = 2; drawRecall(); });
+  on('more', () => { R.open = !R.open; drawRecall(); });
+  on('yes', () => { const i = R.queue.shift(); if (!R.known.includes(R.cards[i].id)) R.known.push(R.cards[i].id); save(); step(); });
+  on('no', () => { R.queue.push(R.queue.shift()); step(); });
+  const restart = () => { R.known = []; save(); R.queue = R.cards.map((c, i) => i); step(); };
+  on('reset', restart);
+  on('again', restart);
+  on('next', () => go(R.nextName));
+}
+
+function listHtml(name, cards) {
+  return '<div class="rc">' + cards.map(c => '<div class="card">' + frontHtml(c, shortName(name) + (c.no ? ' · 第 ' + c.no + ' 题' : '')) +
+    '<div class="ans">' + ansHtml(c, false) + '</div></div>').join('') + '</div>';
+}
+
 const rank = n => n.startsWith('关卡') ? 0 : n.startsWith('地图') ? 1 : n.startsWith('打印') ? 2 : 3;
 const num = n => parseInt((n.match(/\d+/) || ['99'])[0], 10);
 const label = n => n.replace(/\.md$/, '');
@@ -179,10 +340,17 @@ async function tick() {
   const parts = await Promise.all(wanted.map(f => getFile(f.name, f.mtime)));
   const at = files.findIndex(f => f.name === cur);
   const next = cur !== ALL && at >= 0 && at + 1 < files.length && files[at + 1].name.startsWith('关卡') ? files[at + 1].name : null;
-  document.getElementById('main').innerHTML =
-    parts.map(t => '<section class="sheet">' + render(t) + '</section>').join('') +
-    (next ? '<p class="next"><button id="next">下一个：' + esc(label(next)) + ' →</button></p>' : '');
-  if (next) document.getElementById('next').onclick = () => go(next);
+  const nextHtml = next ? '<p class="next"><button id="next">下一个：' + esc(label(next)) + ' →</button></p>' : '';
+  const cards = cur !== ALL && cur.startsWith('关卡') ? parseCards(parts[0] || '') : [];
+  R = null;
+  if (cards.length && mode === 'recall') {
+    startRecall(cur, cards, next, nextHtml);
+  } else {
+    document.getElementById('main').innerHTML = (cards.length ? modesHtml() : '') +
+      (cards.length && mode === 'list' ? listHtml(cur, cards) : parts.map(t => '<section class="sheet">' + render(t) + '</section>').join('')) + nextHtml;
+    bindModes();
+    if (next) document.getElementById('next').onclick = () => go(next);
+  }
   shownKey = key;
   stamp(!first);
 }

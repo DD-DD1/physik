@@ -173,7 +173,6 @@ function parseCards(md) {
       }
       if (s.trimStart().startsWith('<svg')) {
         while (i < X.length && !X[i].includes('</svg>')) i++;
-        pend = null;
         continue;
       }
       if (s.trim() === '') continue;

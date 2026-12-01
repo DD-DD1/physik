@@ -186,7 +186,7 @@ function parseCards(md) {
       if (s.startsWith('可能怎么问')) guess = s;
     }
     const m = x.title.match(/^(\d+)[\s　]+(.*)$/);
-    return { id: x.title, no: m ? m[1] : '', title: m ? m[2] : x.title, q, guess, parts: parts.filter(p => p.blocks.length), md: '## ' + x.title + '\n' + X.join('\n') };
+    return { id: x.title, no: m ? m[1] : '', title: m ? m[2] : x.title, q, guess, parts: parts.filter(p => p.blocks.length), md: X.join('\n') };
   });
 }
 

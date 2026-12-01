@@ -276,7 +276,7 @@ function listHtml(name, cards) {
     '<div class="ans">' + ansHtml(c, false) + '</div></div>').join('') + '</div>';
 }
 
-const rank = n => n.startsWith('关卡') ? 0 : n.startsWith('地图') ? 1 : n.startsWith('打印') ? 2 : 3;
+const rank = n => n.startsWith('手抄') ? -1 : n.startsWith('关卡') ? 0 : n.startsWith('地图') ? 1 : n.startsWith('打印') ? 2 : 3;
 const num = n => parseInt((n.match(/\d+/) || ['99'])[0], 10);
 const label = n => n.replace(/\.md$/, '');
 

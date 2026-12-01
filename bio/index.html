@@ -213,7 +213,9 @@ function ansHtml(c, hint) {
 const shortName = n => label(n).replace(/^(关卡 \d+).*$/, '$1');
 
 function frontHtml(c, head) {
-  return '<div class="n">' + esc(head) + '</div>' + (c.q.length ? '' : '<div class="t">' + inline(c.title) + '</div>') +
+  const tm = c.title.match(/^(.*)（([^（）]*[A-Za-z][^（）]*)）$/);
+  const topic = tm ? '<div class="t">' + esc(tm[2]) + '</div><div class="qzh">' + esc(tm[1]) + '</div>' : '<div class="t">' + inline(c.title) + '</div>';
+  return '<div class="n">' + esc(head) + '</div>' + (c.q.length ? '' : topic) +
     c.q.map((x, i) => '<div class="' + (i ? 'qde' : 't') + '">' + esc(x.de.replace(/^„(.*)“$/, '$1')) + '</div>' + (x.zh ? '<div class="qzh">' + esc(x.zh) + '</div>' : '')).join('') +
     (c.guess ? '<div class="qzh">' + esc(c.guess) + '</div>' : '');
 }

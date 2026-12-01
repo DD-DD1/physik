@@ -44,7 +44,7 @@ a{color:var(--acc)}
 .prog button{font:inherit;font-size:13px;border:0;background:none;color:var(--acc);cursor:pointer;padding:0}
 .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-top:12px}
 .card .n{font-size:13px;color:var(--mut)}
-.card .t{font-size:22px;font-weight:600;margin:2px 0 10px;line-height:1.35}
+.card .t{font-size:20px;font-weight:600;margin:4px 0 4px;line-height:1.4;font-family:"Segoe UI","Microsoft YaHei UI",sans-serif}
 .qde{font-size:16px;margin:8px 0 0}
 .qzh{font-size:14px;color:var(--mut)}
 .ans{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
@@ -213,8 +213,8 @@ function ansHtml(c, hint) {
 const shortName = n => label(n).replace(/^(关卡 \d+).*$/, '$1');
 
 function frontHtml(c, head) {
-  return '<div class="n">' + esc(head) + '</div><div class="t">' + inline(c.title) + '</div>' +
-    c.q.map(x => '<div class="qde">' + esc(x.de) + '</div>' + (x.zh ? '<div class="qzh">' + esc(x.zh) + '</div>' : '')).join('') +
+  return '<div class="n">' + esc(head) + '</div>' + (c.q.length ? '' : '<div class="t">' + inline(c.title) + '</div>') +
+    c.q.map((x, i) => '<div class="' + (i ? 'qde' : 't') + '">' + esc(x.de.replace(/^„(.*)“$/, '$1')) + '</div>' + (x.zh ? '<div class="qzh">' + esc(x.zh) + '</div>' : '')).join('') +
     (c.guess ? '<div class="qzh">' + esc(c.guess) + '</div>' : '');
 }
 
@@ -240,7 +240,7 @@ function drawRecall() {
   const total = R.cards.length, ok = R.known.length;
   let h = modesHtml() + '<div class="rc"><div class="prog"><span>会了 ' + ok + ' / ' + total + '</span><div class="bar"><i style="width:' + (total ? ok / total * 100 : 0) + '%"></i></div><button id="reset">重来</button></div>';
   if (!R.queue.length) {
-    h += '<div class="card done"><div class="t">这一关 ' + total + ' 题都会了</div><div class="act"><button id="again">再背一遍</button></div></div></div>' + R.nextHtml;
+    h += '<div class="card done"><div class="t">' + total + ' / ' + total + '</div><div class="act"><button id="again">再背一遍</button></div></div></div>' + R.nextHtml;
   } else {
     const c = R.cards[R.queue[0]];
     h += '<div class="card">' + frontHtml(c, shortName(R.name) + (c.no ? ' · 第 ' + c.no + ' 题' : '') + ' · 还剩 ' + R.queue.length + ' 题');
@@ -248,7 +248,7 @@ function drawRecall() {
     if (R.stage === 0) h += '<div class="act">' + (c.parts.length ? '<button id="hint">提示</button>' : '') + '<button id="show" class="pri">看答案</button></div>';
     if (R.stage === 1) h += '<div class="act"><button id="show" class="pri">看答案</button></div>';
     if (R.stage === 2) {
-      h += '<div class="act"><button id="no">不会，等下再来</button><button id="yes" class="ok">会了，下一题</button></div>';
+      h += '<div class="act"><button id="no">不会</button><button id="yes" class="ok">会了</button></div>';
       if (c.parts.length) h += '<div class="more"><button id="more">' + (R.open ? '收起' : '看这题的词和图') + '</button>' + (R.open ? '<div class="full">' + render(c.md) + '</div>' : '') + '</div>';
     }
     h += '</div></div>';
